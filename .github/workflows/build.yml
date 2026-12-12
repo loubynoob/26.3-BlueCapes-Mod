@@ -1,10 +1,14 @@
-Build Blue Cape
 
-on: [push, workflow_dispatch]
+name: Build Blue Cape
+
+on:
+  push:
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
@@ -13,16 +17,24 @@ jobs:
           distribution: temurin
           java-version: 25
 
-      - name: Find the project (unzips the newest .zip in the repo)
+      - name: Find the project
         run: |
           shopt -s nullglob
           ZIP=$(ls *.zip 2>/dev/null | sort -V | tail -n 1)
+
           if [ -n "$ZIP" ]; then
             echo "Using $ZIP"
             mkdir -p "_unzipped/${ZIP%.zip}"
             unzip -q -o "$ZIP" -d "_unzipped/${ZIP%.zip}"
           fi
+
           BUILD_FILE=$(find . -name build.gradle -not -path './.git/*' | awk -F/ '{print NF, $0}' | sort -n | head -n 1 | cut -d' ' -f2-)
+
+          if [ -z "$BUILD_FILE" ]; then
+            echo "ERROR: No build.gradle found!"
+            exit 1
+          fi
+
           echo "Project is in: $(dirname "$BUILD_FILE")"
           echo "PROJECT_DIR=$(dirname "$BUILD_FILE")" >> "$GITHUB_ENV"
 
@@ -40,4 +52,5 @@ jobs:
         with:
           name: BlueCape-jar
           path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
+          if-no-files-found: error
           
